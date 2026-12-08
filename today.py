@@ -41,7 +41,7 @@ FIELDS = [
     None,
     ("Achievements", [
         "Best First Year Hack Winner - Eclipse 6.0",
-        "Top 5 - Google Cloud HackSprint 2026",
+        "Top 5 - Google Cloud x GfG HackSprint 2026",
     ]),
 ]
 

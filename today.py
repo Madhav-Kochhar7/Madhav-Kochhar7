@@ -28,8 +28,8 @@ FIELDS = [
     ("Uptime", None),  # filled in dynamically
     ("Host", "Chitkara University"),               # metaphor: where I'm "hosted"
     ("Kernel", "BE CSE 3.0 (3rd Semester)"),        # metaphor: core version
-    ("Benchmark", "9.27 / 10.0 "),
-    ("IDE", "VS Code, nvim, vim, nano"),              # metaphor : CGPA / GRADES
+    ("Benchmark", "9.27 / 10.0 "),                  # metaphor : CGPA / GRADES
+    ("IDE", "VS Code, nvim, vim, nano"),              
     None,  # blank line
     ("Languages.Programming", "Python, Java, C, JavaScript"),
     ("Languages.Computer", "HTML, CSS, JSON"),
@@ -39,7 +39,10 @@ FIELDS = [
     None,
     ("Currently.Learning", "LLM Internals, Full-Stack Development"),
     None,
-    ("Achievements", "Best First Year Hack Winner - Eclipse 6.0"),
+    ("Achievements", [
+        "Best First Year Hack Winner - Eclipse 6.0",
+        "Top 5 - Google Cloud HackSprint 2026",
+    ]),
 ]
 
 CONTACT = [
@@ -157,7 +160,14 @@ def build_rows(uptime: str, stats: dict, commits: int):
         label, value = item
         if label == "Uptime":
             value = uptime
-        rows.append(("field", label, value))
+        if isinstance(value, (list, tuple)):
+            if not value:
+                continue
+            rows.append(("field", label, value[0]))
+            for extra in value[1:]:
+                rows.append(("continuation", label, extra))
+        else:
+            rows.append(("field", label, value))
 
     rows.append(("blank",))
     rows.append(("section", "Contact"))
@@ -189,11 +199,23 @@ def field_parts(label: str, value, target_chars: int = None) -> tuple:
     return label_txt, dots, value_str
 
 
+def continuation_parts(label: str, value, target_chars: int = None) -> tuple:
+    """Returns (pad, value_str) for subsequent lines of a multi-line field."""
+    value_str = str(value)
+    min_indent = 2 + len(f"{label}:") + 1 + 3 + 1  # ". " + label: + " ... "
+    indent_len = min_indent if target_chars is None else max(target_chars - len(value_str), min_indent)
+    return " " * indent_len, value_str
+
+
 def row_char_len(row) -> int:
     if row[0] == "field":
         _, label, value = row
         label_txt, dots, value_str = field_parts(label, value)  # minimum-dots pass
         return 2 + len(label_txt) + 1 + len(dots) + 1 + len(value_str)
+    if row[0] == "continuation":
+        _, label, value = row
+        pad, value_str = continuation_parts(label, value)
+        return len(pad) + len(value_str)
     if row[0] == "prompt":
         return len(row[1]) + 3
     if row[0] == "section":
@@ -259,6 +281,13 @@ def render_svg(mode: str, uptime: str, stats: dict, commits: int) -> str:
                 f"<tspan class='cc'> {esc(dots)} </tspan>"
                 f"<tspan class='value'>{esc(value_str)}</tspan>"
             )
+        elif kind == "continuation":
+            _, label, value = row
+            pad, value_str = continuation_parts(label, value, target_chars)
+            body.append(
+                f"<tspan x='{text_x}' y='{y}' class='cc'>{pad}</tspan>"
+                f"<tspan class='value'>{esc(value_str)}</tspan>"
+            )
         elif kind == "statline":
             pairs = row[1]
             segs = [f"<tspan x='{text_x}' y='{y}' class='cc'>. </tspan>"]
@@ -282,7 +311,7 @@ def render_svg(mode: str, uptime: str, stats: dict, commits: int) -> str:
 text, tspan {{ white-space: pre; }}
 </style>
 <rect width='{width}px' height='{height}px' fill='{bg}' rx='12'/>
-<text fill='{base_text}'>
+<text fill='{base_text}' xml:space='preserve'>
 {''.join(body)}
 </text>
 </svg>"""
